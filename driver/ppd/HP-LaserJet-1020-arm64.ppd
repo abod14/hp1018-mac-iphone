@@ -1,0 +1,205 @@
+*PPD-Adobe: "4.3"
+*% HP LaserJet 1020 driver for macOS (Apple silicon, native arm64)
+*% Raster filter: rastertozjs + foo2zjs (GPL). Firmware loader: hp1020-fwd
+*FormatVersion: "4.3"
+*FileVersion: "1.0.0"
+*LanguageVersion: English
+*LanguageEncoding: ISOLatin1
+*PCFileName: "HPLJ1020.PPD"
+*Manufacturer: "HP"
+*Product: "(HP LaserJet 1020)"
+*ModelName: "HP LaserJet 1020"
+*ShortNickName: "HP LaserJet 1020 arm64"
+*NickName: "HP LaserJet 1020 (arm64, foo2zjs)"
+*1284DeviceID: "MFG:Hewlett-Packard;MDL:HP LaserJet 1020;CMD:ACL;"
+*PSVersion: "(3010.000) 0"
+*LanguageLevel: "3"
+*ColorDevice: False
+*DefaultColorSpace: Gray
+*FileSystem: False
+*Throughput: "14"
+*LandscapeOrientation: Plus90
+*TTRasterizer: Type42
+*cupsVersion: 2.2
+*cupsModelNumber: 1020
+*cupsManualCopies: True
+*cupsSNMPSupplies: False
+*cupsFilter: "application/vnd.cups-raster 0 /Library/Printers/HP1020/Filter/rastertozjs"
+
+*OpenUI *ColorModel/Color Mode: PickOne
+*OrderDependency: 10 AnySetup *ColorModel
+*DefaultColorModel: Gray
+*ColorModel Gray/Grayscale: "<</cupsColorOrder 0/cupsColorSpace 0/cupsBitsPerColor 8/cupsCompression 0>>setpagedevice"
+*CloseUI: *ColorModel
+
+*OpenUI *Resolution/Resolution: PickOne
+*OrderDependency: 20 AnySetup *Resolution
+*DefaultResolution: 600dpi
+*Resolution 600dpi/600 dpi: "<</HWResolution[600 600]>>setpagedevice"
+*Resolution 1200x600dpi/FastRes 1200 (1200x600 dpi): "<</HWResolution[1200 600]>>setpagedevice"
+*CloseUI: *Resolution
+
+*OpenUI *PageSize/Media Size: PickOne
+*OrderDependency: 30 AnySetup *PageSize
+*DefaultPageSize: A4
+*PageSize A4/A4: "<</PageSize[595 842]/ImagingBBox null>>setpagedevice"
+*PageSize Letter/Letter: "<</PageSize[612 792]/ImagingBBox null>>setpagedevice"
+*PageSize Legal/Legal: "<</PageSize[612 1008]/ImagingBBox null>>setpagedevice"
+*PageSize Executive/Executive: "<</PageSize[522 756]/ImagingBBox null>>setpagedevice"
+*PageSize A5/A5: "<</PageSize[420 595]/ImagingBBox null>>setpagedevice"
+*PageSize A6/A6: "<</PageSize[297 420]/ImagingBBox null>>setpagedevice"
+*PageSize B5/B5 (JIS): "<</PageSize[516 729]/ImagingBBox null>>setpagedevice"
+*PageSize ISOB5/B5 (ISO): "<</PageSize[499 709]/ImagingBBox null>>setpagedevice"
+*PageSize Env10/Envelope #10: "<</PageSize[297 684]/ImagingBBox null>>setpagedevice"
+*PageSize EnvDL/Envelope DL: "<</PageSize[312 624]/ImagingBBox null>>setpagedevice"
+*PageSize EnvC5/Envelope C5: "<</PageSize[459 649]/ImagingBBox null>>setpagedevice"
+*PageSize EnvMonarch/Envelope Monarch: "<</PageSize[279 540]/ImagingBBox null>>setpagedevice"
+*PageSize Postcard/Postcard: "<</PageSize[283 420]/ImagingBBox null>>setpagedevice"
+*PageSize DoublePostcardRotated/Double Postcard (rotated): "<</PageSize[420 567]/ImagingBBox null>>setpagedevice"
+*PageSize w558h774/16K 197x273 mm: "<</PageSize[558 774]/ImagingBBox null>>setpagedevice"
+*PageSize FanFoldGermanLegal/German Legal Fanfold: "<</PageSize[612 936]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageSize
+
+*OpenUI *PageRegion/Media Size: PickOne
+*OrderDependency: 30 AnySetup *PageRegion
+*DefaultPageRegion: A4
+*PageRegion A4/A4: "<</PageSize[595 842]/ImagingBBox null>>setpagedevice"
+*PageRegion Letter/Letter: "<</PageSize[612 792]/ImagingBBox null>>setpagedevice"
+*PageRegion Legal/Legal: "<</PageSize[612 1008]/ImagingBBox null>>setpagedevice"
+*PageRegion Executive/Executive: "<</PageSize[522 756]/ImagingBBox null>>setpagedevice"
+*PageRegion A5/A5: "<</PageSize[420 595]/ImagingBBox null>>setpagedevice"
+*PageRegion A6/A6: "<</PageSize[297 420]/ImagingBBox null>>setpagedevice"
+*PageRegion B5/B5 (JIS): "<</PageSize[516 729]/ImagingBBox null>>setpagedevice"
+*PageRegion ISOB5/B5 (ISO): "<</PageSize[499 709]/ImagingBBox null>>setpagedevice"
+*PageRegion Env10/Envelope #10: "<</PageSize[297 684]/ImagingBBox null>>setpagedevice"
+*PageRegion EnvDL/Envelope DL: "<</PageSize[312 624]/ImagingBBox null>>setpagedevice"
+*PageRegion EnvC5/Envelope C5: "<</PageSize[459 649]/ImagingBBox null>>setpagedevice"
+*PageRegion EnvMonarch/Envelope Monarch: "<</PageSize[279 540]/ImagingBBox null>>setpagedevice"
+*PageRegion Postcard/Postcard: "<</PageSize[283 420]/ImagingBBox null>>setpagedevice"
+*PageRegion DoublePostcardRotated/Double Postcard (rotated): "<</PageSize[420 567]/ImagingBBox null>>setpagedevice"
+*PageRegion w558h774/16K 197x273 mm: "<</PageSize[558 774]/ImagingBBox null>>setpagedevice"
+*PageRegion FanFoldGermanLegal/German Legal Fanfold: "<</PageSize[612 936]/ImagingBBox null>>setpagedevice"
+*CloseUI: *PageRegion
+
+*DefaultImageableArea: A4
+*ImageableArea A4/A4: "11.52 11.52 583.48 830.48"
+*ImageableArea Letter/Letter: "11.52 11.52 600.48 780.48"
+*ImageableArea Legal/Legal: "11.52 11.52 600.48 996.48"
+*ImageableArea Executive/Executive: "11.52 11.52 510.48 744.48"
+*ImageableArea A5/A5: "11.52 11.52 408.48 583.48"
+*ImageableArea A6/A6: "10.44 9.36 286.62 410.64"
+*ImageableArea B5/B5 (JIS): "11.52 11.52 504.48 717.48"
+*ImageableArea ISOB5/B5 (ISO): "11.52 11.52 487.48 697.48"
+*ImageableArea Env10/Envelope #10: "10.26 9.36 286.74 674.64"
+*ImageableArea EnvDL/Envelope DL: "10.56 10.08 301.44 613.92"
+*ImageableArea EnvC5/Envelope C5: "10.2 9.6 448.86 639.4"
+*ImageableArea EnvMonarch/Envelope Monarch: "10.44 9.36 268.62 530.64"
+*ImageableArea Postcard/Postcard: "7.56 10.44 275.44 409.56"
+*ImageableArea DoublePostcardRotated/Double Postcard (rotated): "7.56 10.44 412.44 556.56"
+*ImageableArea w558h774/16K 197x273 mm: "11.52 11.52 546.48 762.48"
+*ImageableArea FanFoldGermanLegal/German Legal Fanfold: "11.52 11.52 600.48 924.48"
+
+*DefaultPaperDimension: A4
+*PaperDimension A4/A4: "595 842"
+*PaperDimension Letter/Letter: "612 792"
+*PaperDimension Legal/Legal: "612 1008"
+*PaperDimension Executive/Executive: "522 756"
+*PaperDimension A5/A5: "420 595"
+*PaperDimension A6/A6: "297 420"
+*PaperDimension B5/B5 (JIS): "516 729"
+*PaperDimension ISOB5/B5 (ISO): "499 709"
+*PaperDimension Env10/Envelope #10: "297 684"
+*PaperDimension EnvDL/Envelope DL: "312 624"
+*PaperDimension EnvC5/Envelope C5: "459 649"
+*PaperDimension EnvMonarch/Envelope Monarch: "279 540"
+*PaperDimension Postcard/Postcard: "283 420"
+*PaperDimension DoublePostcardRotated/Double Postcard (rotated): "420 567"
+*PaperDimension w558h774/16K 197x273 mm: "558 774"
+*PaperDimension FanFoldGermanLegal/German Legal Fanfold: "612 936"
+
+*OpenUI *InputSlot/Media Source: PickOne
+*OrderDependency: 40 AnySetup *InputSlot
+*DefaultInputSlot: Auto
+*InputSlot Auto/Main Tray: "<</MediaPosition 7>>setpagedevice"
+*InputSlot Manual/Priority Slot (Manual Feed): "<</MediaPosition 4>>setpagedevice"
+*CloseUI: *InputSlot
+
+*OpenUI *MediaType/Media Type: PickOne
+*OrderDependency: 50 AnySetup *MediaType
+*DefaultMediaType: Plain
+*MediaType Plain/Plain Paper: "<</MediaType(Plain)>>setpagedevice"
+*MediaType Light/Light (60-74 g/m2): "<</MediaType(Light)>>setpagedevice"
+*MediaType Heavy/Heavy / Cardstock: "<</MediaType(Heavy)>>setpagedevice"
+*MediaType Rough/Rough: "<</MediaType(Rough)>>setpagedevice"
+*MediaType Labels/Labels: "<</MediaType(Labels)>>setpagedevice"
+*MediaType Envelope/Envelope: "<</MediaType(Envelope)>>setpagedevice"
+*MediaType Transparency/Transparency: "<</MediaType(Transparency)>>setpagedevice"
+*MediaType Letterhead/Letterhead: "<</MediaType(Letterhead)>>setpagedevice"
+*MediaType Recycled/Recycled: "<</MediaType(Recycled)>>setpagedevice"
+*CloseUI: *MediaType
+
+*OpenGroup: HPQuality/Print Quality
+*OpenUI *HPDensity/Print Density: PickOne
+*OrderDependency: 60 AnySetup *HPDensity
+*DefaultHPDensity: 3
+*HPDensity 1/1 (Lightest): ""
+*HPDensity 2/2: ""
+*HPDensity 3/3 (Normal): ""
+*HPDensity 4/4: ""
+*HPDensity 5/5 (Darkest): ""
+*CloseUI: *HPDensity
+
+*OpenUI *HPEconoMode/EconoMode (Toner Saving): Boolean
+*OrderDependency: 61 AnySetup *HPEconoMode
+*DefaultHPEconoMode: False
+*HPEconoMode False/Off: ""
+*HPEconoMode True/On: ""
+*CloseUI: *HPEconoMode
+
+*OpenUI *HPHalftone/Halftoning: PickOne
+*OrderDependency: 62 AnySetup *HPHalftone
+*DefaultHPHalftone: Clustered
+*HPHalftone Clustered/Clustered dot (best for laser): ""
+*HPHalftone ErrorDiffusion/Error diffusion (more detail in photos): ""
+*HPHalftone Threshold/Threshold (text only, no gray): ""
+*CloseUI: *HPHalftone
+*CloseGroup: HPQuality
+
+*DefaultFont: Courier
+*Font AvantGarde-Book: Standard "(001.000)" Standard ROM
+*Font AvantGarde-BookOblique: Standard "(001.000)" Standard ROM
+*Font AvantGarde-Demi: Standard "(001.000)" Standard ROM
+*Font AvantGarde-DemiOblique: Standard "(001.000)" Standard ROM
+*Font Bookman-Demi: Standard "(001.000)" Standard ROM
+*Font Bookman-DemiItalic: Standard "(001.000)" Standard ROM
+*Font Bookman-Light: Standard "(001.000)" Standard ROM
+*Font Bookman-LightItalic: Standard "(001.000)" Standard ROM
+*Font Courier: Standard "(001.000)" Standard ROM
+*Font Courier-Bold: Standard "(001.000)" Standard ROM
+*Font Courier-BoldOblique: Standard "(001.000)" Standard ROM
+*Font Courier-Oblique: Standard "(001.000)" Standard ROM
+*Font Helvetica: Standard "(001.000)" Standard ROM
+*Font Helvetica-Bold: Standard "(001.000)" Standard ROM
+*Font Helvetica-BoldOblique: Standard "(001.000)" Standard ROM
+*Font Helvetica-Narrow: Standard "(001.000)" Standard ROM
+*Font Helvetica-Narrow-Bold: Standard "(001.000)" Standard ROM
+*Font Helvetica-Narrow-BoldOblique: Standard "(001.000)" Standard ROM
+*Font Helvetica-Narrow-Oblique: Standard "(001.000)" Standard ROM
+*Font Helvetica-Oblique: Standard "(001.000)" Standard ROM
+*Font NewCenturySchlbk-Bold: Standard "(001.000)" Standard ROM
+*Font NewCenturySchlbk-BoldItalic: Standard "(001.000)" Standard ROM
+*Font NewCenturySchlbk-Italic: Standard "(001.000)" Standard ROM
+*Font NewCenturySchlbk-Roman: Standard "(001.000)" Standard ROM
+*Font Palatino-Bold: Standard "(001.000)" Standard ROM
+*Font Palatino-BoldItalic: Standard "(001.000)" Standard ROM
+*Font Palatino-Italic: Standard "(001.000)" Standard ROM
+*Font Palatino-Roman: Standard "(001.000)" Standard ROM
+*Font Symbol: Special "(001.000)" Special ROM
+*Font Times-Bold: Standard "(001.000)" Standard ROM
+*Font Times-BoldItalic: Standard "(001.000)" Standard ROM
+*Font Times-Italic: Standard "(001.000)" Standard ROM
+*Font Times-Roman: Standard "(001.000)" Standard ROM
+*Font ZapfChancery-MediumItalic: Standard "(001.000)" Standard ROM
+*Font ZapfDingbats: Special "(001.000)" Special ROM
+
+*% End of PPD
