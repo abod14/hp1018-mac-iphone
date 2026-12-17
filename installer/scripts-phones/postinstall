@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Ask the hp1020-fwd service to turn on printing from iPhone and iPad.
+mkdir -p "${3%/}/var/db/hp1020" && touch "${3%/}/var/db/hp1020/setup-phones"
