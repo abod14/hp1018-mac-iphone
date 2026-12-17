@@ -2,3 +2,4 @@
 driver/build/
 *.dl
 *.img
+*.pkg
