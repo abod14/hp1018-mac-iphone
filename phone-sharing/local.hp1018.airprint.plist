@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.hp1018.airprint</string>
+    <key>UserName</key>
+    <string>nobody</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/dns-sd</string>
+        <string>-R</string>
+        <string>HP LaserJet 1018 iPad</string>
+        <string>_ipp._tcp,_universal</string>
+        <string>local</string>
+        <string>631</string>
+        <string>txtvers=1</string>
+        <string>qtotal=1</string>
+        <string>rp=printers/HP_LaserJet_1020</string>
+        <string>ty=HP LaserJet 1018</string>
+        <string>product=(HP LaserJet 1018)</string>
+        <string>pdl=application/pdf,image/jpeg,image/png,image/urf</string>
+        <string>URF=W8,CP1,RS600</string>
+        <string>Color=F</string>
+        <string>Duplex=F</string>
+        <string>Copies=T</string>
+        <string>kind=document</string>
+        <string>PaperMax=legal-A4</string>
+        <string>priority=0</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+    <key>StandardOutPath</key>
+    <string>/dev/null</string>
+    <key>StandardErrorPath</key>
+    <string>/dev/null</string>
+</dict>
+</plist>
