@@ -1,0 +1,299 @@
+#!/bin/sh
+#
+# hp1020-tool - helper for the HP LaserJet 1020 macOS driver
+#
+#   hp1020-tool status              driver, daemon, USB, firmware and queue state
+#   hp1020-tool test-dry [file]     run the whole driver without printing and
+#                                   save previews of what would be printed
+#   hp1020-tool test-print [file]   print the test page (or a file) and follow it
+#   sudo hp1020-tool loadfw [--force]   upload the firmware now
+#   sudo hp1020-tool add-queue [--uri URI]  (re)create the print queue
+#   sudo hp1020-tool remove-queue
+#   hp1020-tool log                 recent daemon log and CUPS errors
+#   sudo hp1020-tool debug on|off   CUPS debug logging
+#
+
+HP1020_PREFIX="${HP1020_PREFIX:-/Library/Printers/HP1020}"
+. "$HP1020_PREFIX/bin/hp1020-common.sh" || exit 1
+
+PKG_PPD="/Library/Printers/PPDs/Contents/Resources/HP-LaserJet-1020-arm64.ppd.gz"
+TESTPAGE="$HP1020_PREFIX/share/testpage.pdf"
+LOGFILE="/Library/Logs/HP1020/hp1020-fwd.log"
+VERSION="1.0.0"
+
+die() { echo "hp1020-tool: $*" >&2; exit 1; }
+need_root() { [ "$(id -u)" = 0 ] || die "this command needs administrator rights: sudo hp1020-tool $*"; }
+hr() { echo "------------------------------------------------------------"; }
+
+cmd_status() {
+    echo "HP LaserJet 1020 driver $VERSION"
+    hr
+    echo "Files:"
+    for f in "$HP1020_PREFIX/Filter/rastertozjs" "$HP1020_PREFIX/Filter/foo2zjs" \
+             "$FIRMWARE_DIR/sihp1018.dl" "$FIRMWARE_DIR/sihp1020.dl" "$PKG_PPD"; do
+        if [ -e "$f" ]; then
+            arch=""
+            case "$f" in
+                */Filter/*) arch=" [$(lipo -archs "$f" 2>/dev/null || echo ?)]";;
+            esac
+            echo "  ok      $f$arch"
+        else
+            echo "  MISSING $f"
+        fi
+    done
+    hr
+    echo "Firmware loader daemon ($HP1020_LABEL):"
+    if launchctl print "system/$HP1020_LABEL" >/dev/null 2>&1; then
+        launchctl print "system/$HP1020_LABEL" 2>/dev/null \
+            | grep -E '^[[:space:]]*(state|pid|last exit code) =' \
+            | sed 's/^[[:space:]]*/  /'
+    elif [ -f "/Library/LaunchDaemons/$HP1020_LABEL.plist" ]; then
+        echo "  NOT RUNNING - the firmware will not be reloaded after the printer is switched off!"
+        echo "  installed but not loaded (try: sudo launchctl bootstrap system /Library/LaunchDaemons/$HP1020_LABEL.plist)"
+        echo "  if macOS blocked it: System Settings > General > Login Items & Extensions > allow 'hp1020-fwd'"
+    else
+        echo "  NOT installed"
+    fi
+    hr
+    echo "USB:"
+    sess=$(usb_session)
+    if [ -n "$sess" ]; then
+        echo "  printer present on USB (session $sess)"
+    else
+        echo "  printer NOT found on USB (off, unplugged, or behind a hub that is asleep)"
+    fi
+    if [ -n "$sess" ]; then
+        line=$(device_line)
+        if [ -z "$line" ] && [ "$(id -u)" != 0 ]; then
+            echo "  firmware state: run 'sudo hp1020-tool status' to query the printer"
+        elif [ -z "$line" ]; then
+            echo "  CUPS usb backend: no device ID (printer busy or still starting)"
+        else
+            echo "  model: HP LaserJet $(printer_model "$line") (firmware file $(basename "$(firmware_for "$line")"))"
+            echo "  URI: $(device_uri "$line")"
+            if has_firmware "$line"; then
+                echo "  firmware: LOADED (FWVER $(firmware_version "$line"))"
+            else
+                echo "  firmware: not reported by macOS (normal); check the daemon log: hp1020-tool log"
+            fi
+        fi
+    fi
+    hr
+    echo "Print queue $QUEUE:"
+    if queue_exists; then
+        lpstat -p "$QUEUE" 2>/dev/null | sed 's/^/  /'
+        lpstat -v "$QUEUE" 2>/dev/null | sed 's/^/  /'
+        jobs=$(lpstat -o "$QUEUE" 2>/dev/null)
+        if [ -n "$jobs" ]; then
+            echo "  pending jobs:"
+            echo "$jobs" | sed 's/^/    /'
+        else
+            echo "  no pending jobs"
+        fi
+        [ -f "$HP1020_STATE/paused-by-hp1020" ] && echo "  (paused by the firmware loader until the printer is ready)"
+    else
+        echo "  does not exist (connect the printer and run: sudo hp1020-tool add-queue)"
+    fi
+}
+
+cmd_loadfw() {
+    need_root loadfw
+    force=""
+    [ "$1" = "--force" ] && force=force
+    [ -n "$(usb_session)" ] || die "the printer is not connected or not switched on"
+    if queue_printing; then
+        die "the queue is printing right now; try again when it is idle"
+    fi
+    ensure_firmware "$force"
+    case $? in
+        0) echo "Firmware OK." ;;
+        2) echo "Firmware sent; the printer did not confirm it. Print a test page to check." ;;
+        *) die "firmware upload failed (see messages above)" ;;
+    esac
+}
+
+cmd_add_queue() {
+    need_root add-queue
+    uri=""
+    if [ "$1" = "--uri" ] && [ -n "$2" ]; then
+        uri="$2"
+    else
+        line=$(wait_device_line 6)
+        [ -n "$line" ] && uri=$(device_uri "$line")
+        if [ -z "$uri" ]; then
+            uri=$(lpinfo --include-schemes usb -v 2>/dev/null \
+                  | grep -E -i 'LaserJet( |%20)10(18|20)' | head -n 1 | awk '{print $2}')
+        fi
+    fi
+    [ -n "$uri" ] || die "printer not found on USB. Switch it on, connect the cable, wait 10 s and retry (or pass --uri)."
+    [ -r "$PKG_PPD" ] || die "PPD missing: $PKG_PPD (re-run install.sh)"
+
+    others=$(lpstat -v 2>/dev/null | grep -F "$uri" | grep -v "for $QUEUE:" \
+             | sed -e 's/^device for //' -e 's/:.*//')
+    if [ -n "$others" ]; then
+        echo "Note: other queue(s) already use this printer: $others"
+        echo "      Remove them in System Settings > Printers & Scanners to avoid confusion."
+    fi
+
+    model=$(printf '%s\n' "$uri" | grep -E -o '10(18|20)' | head -n 1)
+    lpadmin -p "$QUEUE" -E -v "$uri" -P "$PKG_PPD" \
+        -D "HP LaserJet ${model:-1020}" -L "USB" -o printer-is-shared=false \
+        || die "lpadmin failed"
+    cupsenable "$QUEUE" 2>/dev/null
+    cupsaccept "$QUEUE" 2>/dev/null
+    rm -f "$HP1020_STATE/paused-by-hp1020"
+    echo "Queue $QUEUE -> $uri"
+}
+
+cmd_remove_queue() {
+    need_root remove-queue
+    queue_exists || { echo "queue $QUEUE does not exist"; return 0; }
+    lpadmin -x "$QUEUE" && echo "queue $QUEUE removed"
+    rm -f "$HP1020_STATE/paused-by-hp1020"
+}
+
+# Writes a 1-bit PNG for every decoded page (needs python3 from the
+# Command Line Tools; uses only the standard library).
+pbm_to_png() {
+    python3 - "$@" <<'PYEOF'
+import struct, sys, zlib
+def chunk(t, d):
+    c = struct.pack(">I", len(d)) + t + d
+    return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+for src in sys.argv[1:]:
+    data = open(src, "rb").read()
+    tok, pos = [], 0
+    while len(tok) < 3:
+        while data[pos:pos+1].isspace(): pos += 1
+        if data[pos:pos+1] == b"#":
+            while data[pos:pos+1] not in (b"\n", b""): pos += 1
+            continue
+        s = pos
+        while not data[pos:pos+1].isspace(): pos += 1
+        tok.append(data[s:pos])
+    pos += 1
+    if tok[0] != b"P4":
+        continue
+    w, h = int(tok[1]), int(tok[2])
+    bpl = (w + 7) // 8
+    raw = bytearray()
+    for y in range(h):
+        row = data[pos + y * bpl: pos + (y + 1) * bpl]
+        raw.append(0)
+        raw += bytes(b ^ 0xFF for b in row)       # PBM 1=black, PNG 0=black
+    png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 1, 0, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(bytes(raw), 6)) + chunk(b"IEND", b"")
+    out = src[:-4] + ".png"
+    open(out, "wb").write(png)
+    print("  preview:", out)
+PYEOF
+}
+
+cmd_test_dry() {
+    file="${1:-$TESTPAGE}"
+    [ -r "$file" ] || die "cannot read $file"
+    ppd="$PKG_PPD"
+    [ -r "/etc/cups/ppd/$QUEUE.ppd" ] && ppd="/etc/cups/ppd/$QUEUE.ppd"
+    out="${HOME:-/tmp}/hp1020-test"
+    rm -rf "$out"
+    mkdir -p "$out" || die "cannot create $out"
+    [ $# -gt 0 ] && shift
+    command -v cupsfilter >/dev/null 2>&1 || die "cupsfilter not found (it is part of macOS: /usr/sbin/cupsfilter)"
+    echo "Running the driver on $file (no printing) ..."
+    echo "  PPD: $ppd"
+    if ! cupsfilter -p "$ppd" -m printer/foo -e "$@" "$file" \
+            > "$out/job.zjs" 2> "$out/filters.log"; then
+        echo "FAILED. Last filter messages:"
+        grep -E "ERROR|rastertozjs|foo2zjs" "$out/filters.log" | tail -n 15
+        exit 1
+    fi
+    size=$(wc -c < "$out/job.zjs" | tr -d ' ')
+    [ "$size" -gt 1000 ] || { echo "FAILED: printer data is only $size bytes"; tail -n 20 "$out/filters.log"; exit 1; }
+    "$HP1020_PREFIX/bin/zjsdecode" -d "$out/page" < "$out/job.zjs" > "$out/zjsdecode.txt" 2>&1 \
+        || { echo "FAILED: zjsdecode could not parse the output"; exit 1; }
+    pages=$(grep -c "ZJT_START_PAGE" "$out/zjsdecode.txt")
+    paper=$(grep -m1 "ZJI_DMPAPER" "$out/zjsdecode.txt" | sed 's/.*\[\(.*\)\].*/\1/')
+    res=$(grep -m1 "ZJI_RESOLUTION_X" "$out/zjsdecode.txt" | awk '{print $2}' | tr -d ,)
+    echo "OK: $size bytes of ZjStream, $pages page(s), paper $paper, ${res} dpi"
+    grep -E "rastertozjs: (sheet|running)" "$out/filters.log" | sed 's/^.*rastertozjs: /  /' | head -n 4
+    if command -v python3 >/dev/null 2>&1; then
+        # shellcheck disable=SC2046
+        pbm_to_png $(ls "$out"/page-*.pbm 2>/dev/null) && rm -f "$out"/page-*.pbm
+        first=$(ls "$out"/page-*.png 2>/dev/null | head -n 1)
+        [ -n "$first" ] && [ "$(uname -s)" = Darwin ] && open "$first"
+    fi
+    echo "Files in: $out"
+}
+
+cmd_test_print() {
+    file="${1:-$TESTPAGE}"
+    [ -r "$file" ] || die "cannot read $file"
+    queue_exists || die "queue $QUEUE does not exist (sudo hp1020-tool add-queue)"
+    if [ -z "$(usb_session)" ]; then
+        echo "Warning: the printer is not on USB right now; the job will wait in the queue."
+    fi
+    [ $# -gt 0 ] && shift
+    out=$(lp -d "$QUEUE" -t "HP1020 test page" "$@" "$file") || die "lp failed"
+    echo "$out"
+    job=$(echo "$out" | sed -n 's/^request id is \([^ ]*\).*/\1/p')
+    [ -n "$job" ] || exit 0
+    echo "Waiting for $job (up to 3 minutes) ..."
+    t=0
+    while [ $t -lt 180 ]; do
+        if ! lpstat -W not-completed -o "$QUEUE" 2>/dev/null | grep -q "^$job "; then
+            break
+        fi
+        sleep 3
+        t=$((t + 3))
+    done
+    if lpstat -W not-completed -o "$QUEUE" 2>/dev/null | grep -q "^$job "; then
+        echo "Job is still waiting. Queue state:"
+        lpstat -p "$QUEUE" | sed 's/^/  /'
+        exit 1
+    fi
+    echo "Job $job finished. Queue state:"
+    lpstat -p "$QUEUE" | sed 's/^/  /'
+    echo "If nothing came out: hp1020-tool status   and   hp1020-tool log"
+}
+
+cmd_log() {
+    echo "== $LOGFILE (last 40 lines)"
+    tail -n 40 "$LOGFILE" 2>/dev/null || echo "  (no log yet)"
+    echo
+    echo "== CUPS error_log: driver lines (last 40)"
+    if [ -r /var/log/cups/error_log ]; then
+        grep -E "rastertozjs|foo2zjs|HP_LaserJet_1020|$QUEUE" /var/log/cups/error_log | tail -n 40
+    else
+        echo "  not readable; run: sudo hp1020-tool log"
+    fi
+}
+
+cmd_debug() {
+    need_root "debug $1"
+    case "$1" in
+        on)  cupsctl --debug-logging && echo "CUPS debug logging ON (sudo hp1020-tool debug off when done)";;
+        off) cupsctl --no-debug-logging && echo "CUPS debug logging OFF";;
+        *)   die "usage: sudo hp1020-tool debug on|off";;
+    esac
+}
+
+usage() {
+    sed -n '3,15p' "$0" | sed 's/^# \{0,1\}//'
+    exit "${1:-0}"
+}
+
+cmd="$1"
+[ $# -gt 0 ] && shift
+case "$cmd" in
+    status)       cmd_status ;;
+    loadfw)       cmd_loadfw "$@" ;;
+    add-queue)    cmd_add_queue "$@" ;;
+    remove-queue) cmd_remove_queue ;;
+    test-dry)     cmd_test_dry "$@" ;;
+    test-print)   cmd_test_print "$@" ;;
+    log)          cmd_log ;;
+    debug)        cmd_debug "$@" ;;
+    version|--version) echo "hp1020-tool $VERSION" ;;
+    help|-h|--help|"") usage 0 ;;
+    *) echo "unknown command: $cmd" >&2; usage 1 ;;
+esac

@@ -1,0 +1,124 @@
+#!/bin/sh
+#
+# hp1020-fwd - firmware loader daemon for the HP LaserJet 1020 on macOS.
+#
+# The LaserJet 1020 keeps its firmware in RAM, so it must be uploaded every
+# time the printer is switched on.  On Linux a udev rule does that; on macOS
+# this script runs as a LaunchDaemon (local.hp1020.fwloader) and:
+#
+#   * watches the USB bus (ioreg) for the printer (03f0:2b17);
+#   * on each new USB connection asks the CUPS usb backend for the printer's
+#     IEEE-1284 device ID and, if it has no "FWVER:", uploads sihp1020.dl;
+#   * optionally keeps the print queue paused while the printer is off or
+#     still without firmware, so waiting jobs print only once it is ready.
+#
+# Log: /Library/Logs/HP1020/hp1020-fwd.log
+#
+
+HP1020_PREFIX="${HP1020_PREFIX:-/Library/Printers/HP1020}"
+. "$HP1020_PREFIX/bin/hp1020-common.sh" || exit 1
+
+if [ "$(id -u)" != 0 ] && [ -z "$HP1020_TEST_PATH" ]; then
+    echo "hp1020-fwd must run as root (it is started by launchd)" >&2
+    exit 1
+fi
+
+mkdir -p "$HP1020_STATE"
+
+# keep the log small (it only grows by a few lines per power-on)
+LOGF="/Library/Logs/HP1020/hp1020-fwd.log"
+if [ -f "$LOGF" ] && [ "$(wc -c < "$LOGF")" -gt 2000000 ]; then
+    : > "$LOGF"
+fi
+
+handled=""       # USB connection we already took care of
+absent=0         # consecutive polls without the printer
+failures=0       # failed attempts for the current connection
+uploaded_at=""   # time of the last firmware upload
+reuploaded=""    # already uploaded again within GRACE
+ONCE="${HP1020_ONCE:-}"   # test hook: number of loop iterations
+
+hp_log "hp1020-fwd started (queue $QUEUE, pause when absent: $PAUSE_WHEN_ABSENT)"
+
+HP1020_CHILD=""
+trap '[ -n "$HP1020_CHILD" ] && kill "$HP1020_CHILD" 2>/dev/null; hp_log "hp1020-fwd stopping"; exit 0' TERM INT
+
+loops=0
+while :; do
+    if [ -n "$ONCE" ]; then
+        loops=$((loops + 1))
+        [ "$loops" -gt "$ONCE" ] && exit 0
+    fi
+
+    sess=$(usb_session)
+
+    if [ -z "$sess" ]; then
+        absent=$((absent + 1))
+        if [ "$absent" -eq 2 ]; then          # debounce one missed poll
+            hp_log "printer not connected or switched off"
+            pause_queue "HP LaserJet printer is switched off or not connected"
+            handled=""
+            failures=0
+        fi
+        sleep "$POLL"
+        continue
+    fi
+    absent=0
+
+    if [ "$sess" = "$handled" ]; then
+        sleep "$POLL"
+        continue
+    fi
+
+    # The printer re-enumerates right after a firmware upload: a new USB
+    # session within GRACE seconds of an upload is the same power-on.
+    if [ -n "$uploaded_at" ] && [ $(( $(date +%s) - uploaded_at )) -lt "${GRACE:-120}" ]; then
+        # Changed 2026-12-17 (hp1018-mac-iphone): the user may also have
+        # switched the printer off and on again, which erases the firmware.
+        # Ask the printer; without FWVER upload again, but only once per
+        # GRACE period so a printer that never reports it cannot loop.
+        sleep "$SETTLE"
+        if [ -n "$reuploaded" ] || has_firmware "$(wait_device_line 20)"; then
+            hp_log "printer re-connected after the firmware upload (USB session $sess); not uploading again"
+            handled="$sess"
+            resume_queue
+            sleep "$POLL"
+            continue
+        fi
+        hp_log "printer was restarted and has no firmware; uploading again"
+        reuploaded=yes
+    else
+        reuploaded=""
+    fi
+
+    hp_log "printer connected (USB session $sess)"
+    # Hold new jobs while we check/upload the firmware.
+    pause_queue "Loading HP LaserJet firmware"
+    sleep "$SETTLE"
+
+    ensure_firmware ""
+    rc=$?
+    case $rc in
+        0|2)
+            uploaded_at=$(date +%s)
+            handled=$(usb_session)
+            [ -n "$handled" ] || handled="$sess"
+            failures=0
+            resume_queue
+            release_held_jobs
+            ;;
+        *)
+            failures=$((failures + 1))
+            if [ "$failures" -ge 3 ]; then
+                hp_log "ERROR: giving up on this connection after 3 attempts; switch the printer off and on to retry, or run: sudo hp1020-tool loadfw"
+                handled="$sess"
+                failures=0
+                release_held_jobs
+                if [ -f "$HP1020_STATE/paused-by-hp1020" ] && queue_exists; then
+                    cupsdisable -r "HP LaserJet: firmware upload failed - see /Library/Logs/HP1020/hp1020-fwd.log" "$QUEUE" 2>/dev/null
+                fi
+            fi
+            ;;
+    esac
+    sleep "$POLL"
+done
