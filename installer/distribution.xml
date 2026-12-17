@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>HP LaserJet 1018</title>
+    <options customize="always" require-scripts="false" hostArchitectures="arm64" rootVolumeOnly="true"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="13.0"/></allowed-os-versions></volume-check>
+    <welcome file="welcome.html" mime-type="text/html"/>
+    <license file="LICENSE.txt" mime-type="text/plain"/>
+    <conclusion file="conclusion.html" mime-type="text/html"/>
+    <choices-outline><line choice="driver"/><line choice="phones"/></choices-outline>
+    <choice id="driver" title="الطباعة من الماك  (Mac)" description="تعريف الطابعة. Printer driver." enabled="false" selected="true">
+        <pkg-ref id="io.github.abod14.hp1018.driver"/>
+    </choice>
+    <choice id="phones" title="الطباعة من الآيفون والآيباد  (iPhone, iPad)" description="يسمح لأي جهاز على شبكة الواي فاي نفسها بالطباعة دون كلمة مرور. لا تختره على شبكة عامة. Any device on the same Wi-Fi can print without a password." start_selected="false">
+        <pkg-ref id="io.github.abod14.hp1018.phones"/>
+    </choice>
+    <pkg-ref id="io.github.abod14.hp1018.driver" version="@VERSION@" auth="root">driver.pkg</pkg-ref>
+    <pkg-ref id="io.github.abod14.hp1018.phones" version="@VERSION@" auth="root">phones.pkg</pkg-ref>
+</installer-gui-script>
