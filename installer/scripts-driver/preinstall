@@ -1,0 +1,27 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Get the printer firmware before anything is installed, so a missing
+# internet connection stops the installer without leaving a half install.
+set -u
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+T="${3%/}"
+STATE="$T/var/db/hp1020"
+FW="$STATE/fw"
+mkdir -p "$FW" || exit 1
+chmod 755 "$STATE"; chmod 700 "$FW"
+. "$(dirname "$0")/firmware.list"
+
+echo "$FW_LIST" | while read -r model img_sha dl_sha; do
+    have="$T/Library/Printers/HP1020/Firmware/sihp$model.dl"
+    if [ -f "$have" ] && [ "$(shasum -a 256 "$have" | cut -d' ' -f1)" = "$dl_sha" ]; then
+        echo "firmware $model is already installed"
+        continue
+    fi
+    curl -fsSL --retry 3 --connect-timeout 20 --max-time 120 -o "$FW/sihp$model.img" "$FW_BASE/sihp$model.img" \
+        || { echo "ERROR: could not download the firmware; check the internet connection"; exit 1; }
+    [ "$(shasum -a 256 "$FW/sihp$model.img" | cut -d' ' -f1)" = "$img_sha" ] \
+        || { echo "ERROR: firmware $model checksum mismatch"; rm -f "$FW/sihp$model.img"; exit 1; }
+done || exit 1
+
+[ -n "$T" ] || launchctl bootout system/local.hp1020.fwloader >/dev/null 2>&1
+exit 0

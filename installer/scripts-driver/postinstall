@@ -1,0 +1,52 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Finish the driver install. The print queue itself is created by the
+# hp1020-fwd service, now or when the printer is first connected.
+set -u
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+T="${3%/}"
+P="$T/Library/Printers/HP1020"
+STATE="$T/var/db/hp1020"
+LABEL=local.hp1020.fwloader
+PLIST="$T/Library/LaunchDaemons/$LABEL.plist"
+PPDS="$T/Library/Printers/PPDs/Contents/Resources"
+. "$(dirname "$0")/firmware.list"
+
+echo "$FW_LIST" | while read -r model img_sha dl_sha; do
+    img="$STATE/fw/sihp$model.img"
+    [ -f "$img" ] || continue
+    "$P/bin/arm2hpdl" "$img" > "$P/Firmware/sihp$model.dl.new" \
+        && [ "$(shasum -a 256 "$P/Firmware/sihp$model.dl.new" | cut -d' ' -f1)" = "$dl_sha" ] \
+        && mv "$P/Firmware/sihp$model.dl.new" "$P/Firmware/sihp$model.dl" \
+        && chmod 644 "$P/Firmware/sihp$model.dl" \
+        || { echo "ERROR: could not prepare firmware $model"; exit 1; }
+done || exit 1
+rm -rf "$STATE/fw"
+
+[ -f "$P/hp1020.conf" ] || install -m 644 "$P/share/hp1020.conf" "$P/hp1020.conf" || exit 1
+mkdir -p "$PPDS" "$T/Library/LaunchDaemons" "$T/Library/Logs/HP1020" "$T/usr/local/bin"
+install -m 644 "$P/share/HP-LaserJet-1020-arm64.ppd.gz" "$PPDS/" || exit 1
+ln -sf /Library/Printers/HP1020/bin/hp1020-tool "$T/usr/local/bin/hp1020-tool"
+
+touch "$STATE/setup-queue" || exit 1
+# Re-creating the queue turns sharing off; turn it on again if it was on.
+[ ! -f "$T/Library/LaunchDaemons/local.hp1018.airprint.plist" ] || touch "$STATE/setup-phones"
+
+install -m 644 "$P/share/$LABEL.plist" "$PLIST" || exit 1
+[ -z "$T" ] || exit 0
+launchctl enable "system/$LABEL" 2>/dev/null
+# An older copy of the service takes a few seconds to stop. Wait until it is
+# gone, or it would be mistaken for the new one.
+n=0
+while [ $n -lt 20 ] && launchctl print "system/$LABEL" >/dev/null 2>&1; do
+    launchctl bootout "system/$LABEL" >/dev/null 2>&1
+    n=$((n + 1)); sleep 1
+done
+n=0
+while [ $n -lt 15 ]; do
+    launchctl bootstrap system "$PLIST" >/dev/null 2>&1
+    launchctl print "system/$LABEL" 2>/dev/null | grep -q "state = running" && exit 0
+    n=$((n + 1)); sleep 2
+done
+echo "WARNING: the service did not start yet; it starts with the next restart of the Mac"
+exit 0
