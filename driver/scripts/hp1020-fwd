@@ -43,6 +43,35 @@ hp_log "hp1020-fwd started (queue $QUEUE, pause when absent: $PAUSE_WHEN_ABSENT)
 HP1020_CHILD=""
 trap '[ -n "$HP1020_CHILD" ] && kill "$HP1020_CHILD" 2>/dev/null; hp_log "hp1020-fwd stopping"; exit 0' TERM INT
 
+# Added 2026-12-17 (hp1018-mac-iphone): the .pkg installer leaves these
+# requests; they are carried out as soon as the printer is connected, so
+# nobody has to run "hp1020-tool add-queue" by hand.
+setup_tries=0
+finish_setup() {
+    [ -f "$HP1020_STATE/setup-queue" ] || [ -f "$HP1020_STATE/setup-phones" ] || return 0
+    [ "$setup_tries" -lt 5 ] || return 0
+    setup_tries=$((setup_tries + 1))
+    if [ -f "$HP1020_STATE/setup-queue" ]; then
+        if "$HP1020_PREFIX/bin/hp1020-tool" add-queue; then
+            rm -f "$HP1020_STATE/setup-queue"
+            hp_log "print queue $QUEUE is ready"
+        else
+            hp_log "could not create the print queue (attempt $setup_tries)"
+            return 0
+        fi
+    fi
+    if [ -f "$HP1020_STATE/setup-phones" ]; then
+        if sh "$HP1020_PREFIX/share/phone-sharing/enable.sh"; then
+            rm -f "$HP1020_STATE/setup-phones"
+            hp_log "printing from iPhone and iPad is on"
+        else
+            hp_log "could not turn on phone printing (attempt $setup_tries)"
+            return 0
+        fi
+    fi
+    setup_tries=0
+}
+
 loops=0
 while :; do
     if [ -n "$ONCE" ]; then
@@ -59,6 +88,7 @@ while :; do
             pause_queue "HP LaserJet printer is switched off or not connected"
             handled=""
             failures=0
+            setup_tries=0
         fi
         sleep "$POLL"
         continue
@@ -66,6 +96,7 @@ while :; do
     absent=0
 
     if [ "$sess" = "$handled" ]; then
+        finish_setup
         sleep "$POLL"
         continue
     fi

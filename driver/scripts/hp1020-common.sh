@@ -30,6 +30,11 @@ fi
 LC_ALL=C
 LANG=C
 export LC_ALL LANG
+# Added 2026-12-17 (hp1018-mac-iphone): on macOS, CUPS ignores LANG and uses
+# the system language unless SOFTWARE is set; without this the checks below
+# fail on a Mac that is not in English.
+SOFTWARE=hp1020
+export SOFTWARE
 PATH="${HP1020_TEST_PATH:+$HP1020_TEST_PATH:}/usr/sbin:/usr/bin:/bin:/sbin"
 export PATH
 
